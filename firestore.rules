@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isUser(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isUserRole(role) {
+      return isAuthenticated() && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    }
+    
+    function isMerchantOwner(merchantId) {
+      return isAuthenticated() && 
+             get(/databases/$(database)/documents/merchants/$(merchantId)).data.userId == request.auth.uid;
+    }
+    
+    // Users collection
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isUser(userId);
+      allow update: if isUser(userId);
+      allow delete: if false; // Admin only via Cloud Functions
+    }
+    
+    // Merchants collection
+    match /merchants/{merchantId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isUserRole('merchant');
+      allow update: if isMerchantOwner(merchantId);
+      allow delete: if false; // Admin only
+    }
+    
+    // Broadcasts collection
+    match /broadcasts/{broadcastId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isUserRole('user');
+      allow update: if isAuthenticated() && 
+                      (resource.data.userId == request.auth.uid || 
+                       request.auth.uid in resource.data.notifiedMerchants);
+      allow delete: if false;
+    }
+    
+    // Broadcast Responses collection
+    match /broadcastResponses/{responseId} {
+      allow read: if isAuthenticated() && 
+                    (resource.data.userId == request.auth.uid || 
+                     isMerchantOwner(resource.data.merchantId));
+      allow create: if isAuthenticated() && isUserRole('merchant');
+      allow update: if isMerchantOwner(resource.data.merchantId);
+      allow delete: if false;
+    }
+    
+    // Reservations collection
+    match /reservations/{reservationId} {
+      allow read: if isAuthenticated() && 
+                    (resource.data.userId == request.auth.uid || 
+                     isMerchantOwner(resource.data.merchantId));
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && 
+                      (resource.data.userId == request.auth.uid || 
+                       isMerchantOwner(resource.data.merchantId));
+      allow delete: if false;
+    }
+    
+    // Merchant Offers collection
+    match /merchantOffers/{offerId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isUserRole('merchant');
+      allow update: if isMerchantOwner(resource.data.merchantId);
+      allow delete: if isMerchantOwner(resource.data.merchantId);
+    }
+    
+    // Notifications collection
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if false; // Only Cloud Functions can create
+      allow update: if isUser(resource.data.userId);
+      allow delete: if isUser(resource.data.userId);
+    }
+    
+    // Admin config (read-only for clients)
+    match /admin/{document=**} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Admin console only
+    }
+  }
+}

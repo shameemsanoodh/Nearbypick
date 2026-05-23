@@ -1,0 +1,37 @@
+# Flutter/Dart
+**/build/
+**/.dart_tool/
+**/.packages
+**/.pub/
+**/.pub-cache/
+**/pubspec.lock
+
+# Android
+**/.gradle/
+**/android/build/
+**/android/app/build/
+**/android/.gradle/
+**/android/local.properties
+**/android/key.properties
+**/android/*.jks
+**/android/app/google-services.json
+
+# Firebase sensitive files
+**/firebase-admin-sdk.json
+
+# IDE
+**/.idea/
+**/.vscode/
+*.iml
+
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Logs
+*.log
+/tmp/
+
+# Other
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
